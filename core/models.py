@@ -2,6 +2,7 @@ from django.db import models
 from django.utils import timezone
 from django.db.models import Sum
 from datetime import timedelta
+from decimal import Decimal
 
 class FinancialConfig(models.Model):
     """
@@ -85,4 +86,4 @@ class TransactionLog(models.Model):
             created_at__gte=start_week, 
             status='COMPLETED'
         ).aggregate(Sum('amount_usdc'))['amount_usdc__sum']
-        return total or 0.00
+        return total or Decimal(0.00)

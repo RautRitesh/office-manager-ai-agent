@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.shortcuts import render
 from .models import InventoryItem, TransactionLog, Vendor, FinancialConfig
 
@@ -8,7 +9,10 @@ def dashboard(request):
         config = FinancialConfig.objects.create() # Create default if none exists
     
     current_spend = TransactionLog.get_weekly_spend()
-    budget_remaining = config.weekly_budget_limit - float(current_spend)
+    
+    # FIX: Convert everything to Decimal before subtracting
+    # config.weekly_budget_limit is already a Decimal
+    budget_remaining = config.weekly_budget_limit - Decimal(str(current_spend))
 
     # 2. Get Inventory Status
     inventory = InventoryItem.objects.all()
