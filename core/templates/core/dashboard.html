@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OfficeOps Agent Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans">
+
+    <nav class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <h1 class="text-2xl font-bold text-indigo-600">OfficeOps <span class="text-gray-500 text-sm font-normal">Autonomous Manager</span></h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span class="px-3 py-1 rounded-full bg-green-100 text-green-800 text-sm font-medium">Agent Status: Active</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <h3 class="text-gray-500 text-sm uppercase font-semibold">Weekly Budget (USDC)</h3>
+                <div class="mt-2 flex items-baseline">
+                    <span class="text-3xl font-bold text-gray-900">${{ weekly_spend }}</span>
+                    <span class="ml-2 text-sm text-gray-500">/ ${{ budget_limit }}</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5 mt-4">
+                    <div class="bg-indigo-600 h-2.5 rounded-full" style="width: {{ weekly_spend|add:'0'|divisibleby:budget_limit }}%"></div> 
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <h3 class="text-gray-500 text-sm uppercase font-semibold">Inventory Alerts</h3>
+                <div class="mt-2">
+                    <span class="text-3xl font-bold text-red-600">{{ low_stock_count }}</span>
+                    <span class="text-gray-500"> Items needs restock</span>
+                </div>
+                <p class="text-sm text-gray-400 mt-2">Agent will auto-bid for these items.</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                <h3 class="text-gray-500 text-sm uppercase font-semibold">Blacklisted Vendors</h3>
+                <div class="mt-2">
+                    <span class="text-3xl font-bold text-gray-900">{{ blacklisted_vendors.count }}</span>
+                </div>
+                <p class="text-sm text-gray-400 mt-2">Blocked due to failed disputes.</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <div class="bg-white shadow rounded-lg overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                    <h3 class="text-lg font-medium text-gray-900">Office Inventory</h3>
+                    <button class="text-sm text-indigo-600 hover:text-indigo-900">Refresh Data</button>
+                </div>
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        {% for item in inventory %}
+                        <tr>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ item.name }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ item.current_quantity }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                {% if item.is_low_stock %}
+                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Low Stock</span>
+                                {% else %}
+                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">OK</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="bg-white shadow rounded-lg overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                    <h3 class="text-lg font-medium text-gray-900">Recent Agent Transactions</h3>
+                </div>
+                <ul class="divide-y divide-gray-200">
+                    {% for tx in transactions %}
+                    <li class="p-4 hover:bg-gray-50">
+                        <div class="flex items-center justify-between">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-medium text-indigo-600 truncate">{{ tx.item.name }}</span>
+                                <span class="text-xs text-gray-500">{{ tx.vendor.name|default:"Unknown Vendor" }}</span>
+                            </div>
+                            <div class="flex flex-col items-end">
+                                <span class="text-sm font-bold text-gray-900">${{ tx.amount_usdc }}</span>
+                                <span class="text-xs 
+                                    {% if tx.status == 'COMPLETED' %}text-green-500
+                                    {% elif tx.status == 'DISPUTED' %}text-red-500
+                                    {% else %}text-yellow-500{% endif %}">
+                                    {{ tx.status }}
+                                </span>
+                            </div>
+                        </div>
+                    </li>
+                    {% empty %}
+                    <li class="p-4 text-sm text-gray-500 text-center">No transactions yet.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
