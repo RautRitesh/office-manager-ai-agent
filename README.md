@@ -3,7 +3,7 @@
 ![License](https://img.shields.io/badge/license-MIT-blue) ![Status](https://img.shields.io/badge/status-Hackathon_MVP-success) ![Stack](https://img.shields.io/badge/tech-Django_|_LangGraph_|_Circle_USDC-purple)
 
 > **Build the next generation of agentic commerce.**
-> OfficeOps is a fully autonomous AI agent that manages physical inventory, negotiates with vendors, detects payment scams (Bait & Switch), and executes on-chain settlements using Circle USDC.
+> OfficeOps is a fully autonomous AI agent that manages physical inventory of offices or organization, negotiates with vendors, detects payment scams (Bait & Switch), and executes on-chain settlements using Circle USDC.
 
 ---
 
