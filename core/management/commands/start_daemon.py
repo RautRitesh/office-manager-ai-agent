@@ -2,6 +2,7 @@ import time
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.utils import timezone
+from core.models import FinancialConfig # Import the model
 
 class Command(BaseCommand):
     help = 'Runs the OfficeOps Agent in an infinite loop (Daemon Mode)'
@@ -12,10 +13,15 @@ class Command(BaseCommand):
         while True:
             try:
                 self.stdout.write("---------------------------------")
-                # Run the agent
-                call_command('run_agent')
                 
-                # Sleep for 60 seconds (or 1 hour in production)
+                # CHECK THE SWITCH
+                config = FinancialConfig.objects.first()
+                if not config or not config.agent_active:
+                    self.stdout.write(self.style.WARNING("😴 AGENT IS OFF: Sleeping..."))
+                else:
+                    # Run the agent only if Active
+                    call_command('run_agent')
+                
                 self.stdout.write("zzZ Agent sleeping for 60 seconds...")
                 time.sleep(60) 
                 
@@ -24,4 +30,4 @@ class Command(BaseCommand):
                 break
             except Exception as e:
                 self.stdout.write(self.style.ERROR(f"🔥 Critical Daemon Error: {e}"))
-                time.sleep(10) # Wait a bit before retrying so we don't spam errors
+                time.sleep(10)

@@ -20,6 +20,7 @@ class FinancialConfig(models.Model):
         default=500.00,
         help_text="Max USDC allowed per week"
     )
+    agent_active = models.BooleanField(default=True, help_text="Master switch to turn the agent on/off")
     
     def __str__(self):
         return "Agent Financial Configuration"

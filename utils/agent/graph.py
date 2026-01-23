@@ -92,21 +92,35 @@ def execution_layer(state: AgentState):
                 order["status"] = "PAID"
                 logs.append(f"💰 PAID: Sent {quote['price']} USDC to {vendor_obj.name}. Restocked {item_obj.name}.")
             else:
-                # FAILURE / DISPUTE
-                email_body = draft_dispute_email(vendor_obj.name, status, quote['price'])
+                # FAILURE HANDLING
                 
-                TransactionLog.objects.create(
-                    item=item_obj, vendor=vendor_obj, amount_usdc=quote['price'],
-                    status='DISPUTED'
-                )
+                # Check specifically for Insufficient Funds (Circle Code 155258 or keyword)
+                if "insufficient" in status.lower() or "155258" in str(status):
+                    # Internal Error (Wallet empty) - DO NOT BLACKLIST
+                    TransactionLog.objects.create(
+                        item=item_obj, vendor=vendor_obj, amount_usdc=quote['price'],
+                        status='FAILED' 
+                    )
+                    
+                    order["status"] = "FAILED"
+                    logs.append(f"⚠️ PAYMENT FAILED: Insufficient funds in wallet. Vendor {vendor_obj.name} was NOT blocked.")
                 
-                vendor_obj.is_blacklisted = True
-                vendor_obj.blacklist_reason = f"Payment Error: {status}"
-                vendor_obj.save()
-                
-                order["status"] = "FAILED"
-                logs.append(f"📧 DISPUTE SENT: {email_body[:50]}...")
-                logs.append(f"🚫 BLACKLIST: Vendor {vendor_obj.name} blocked.")
+                else:
+                    # External Error (Vendor Fault/API Error) - BLACKLIST
+                    email_body = draft_dispute_email(vendor_obj.name, status, quote['price'])
+                    
+                    TransactionLog.objects.create(
+                        item=item_obj, vendor=vendor_obj, amount_usdc=quote['price'],
+                        status='DISPUTED'
+                    )
+                    
+                    vendor_obj.is_blacklisted = True
+                    vendor_obj.blacklist_reason = f"Payment Error: {status}"
+                    vendor_obj.save()
+                    
+                    order["status"] = "FAILED"
+                    logs.append(f"📧 DISPUTE SENT: {email_body[:50]}...")
+                    logs.append(f"🚫 BLACKLIST: Vendor {vendor_obj.name} blocked.")
 
         updated_orders.append(order)
 

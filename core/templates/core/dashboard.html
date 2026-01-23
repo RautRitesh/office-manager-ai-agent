@@ -6,115 +6,459 @@
     <meta http-equiv="refresh" content="30">
     <title>OfficeOps Agent Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #c7c7c7; border-radius: 10px; }
+        .glass-effect { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans">
-    <nav class="bg-white shadow-sm border-b border-gray-200">
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen">
+
+    <nav class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16">
-                <div class="flex items-center">
-                    <h1 class="text-2xl font-bold text-indigo-600">OfficeOps <span class="text-gray-500 text-sm font-normal">Autonomous Manager</span></h1>
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-700 text-white p-2.5 rounded-xl shadow-lg shadow-indigo-200">
+                        <i class="fa-solid fa-robot text-lg"></i>
+                    </div>
+                    <h1 class="text-xl font-bold text-gray-900 tracking-tight">OfficeOps <span class="text-indigo-700">Manager</span></h1>
                 </div>
-                <div class="flex items-center space-x-4">
-                    <span class="px-3 py-1 rounded-full bg-green-100 text-green-800 text-sm font-medium">Agent Status: Active</span>
+                <div class="flex items-center">
+                    {% if config.agent_active %}
+                        <span class="inline-flex items-center px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide bg-emerald-600 text-white shadow-md ring-1 ring-emerald-500 ring-offset-1">
+                            <span class="w-2 h-2 bg-white rounded-full mr-2 animate-pulse"></span>
+                            Active
+                        </span>
+                    {% else %}
+                        <span class="inline-flex items-center px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide bg-gray-600 text-white shadow-md">
+                            <span class="w-2 h-2 bg-gray-300 rounded-full mr-2"></span>
+                            Paused
+                        </span>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </nav>
-    
-    <div class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+
+    <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
         
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
-                <h3 class="text-gray-500 text-sm uppercase font-semibold">Weekly Budget (USDC)</h3>
-                <div class="mt-2 flex items-baseline">
-                    <span class="text-3xl font-bold text-gray-900">${{ weekly_spend }}</span>
-                    <span class="ml-2 text-sm text-gray-500">/ ${{ budget_limit }}</span>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 relative group hover:-translate-y-1 transition duration-300">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-gray-400 text-[10px] uppercase font-bold tracking-widest">Weekly Budget</h3>
+                        <div class="mt-1 flex items-baseline">
+                            <span class="text-3xl font-black text-gray-900">${{ weekly_spend|floatformat:2 }}</span>
+                            <span class="ml-1 text-sm text-gray-400 font-bold">/ ${{ config.weekly_budget_limit|floatformat:0 }}</span>
+                        </div>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-100">
+                        <i class="fa-solid fa-wallet text-xl"></i>
+                    </div>
                 </div>
-                <div class="w-full bg-gray-200 rounded-full h-2.5 mt-4">
-                    <div class="bg-indigo-600 h-2.5 rounded-full" style="width: {{ weekly_spend|add:'0'|divisibleby:budget_limit }}%"></div> 
+                <div class="w-full bg-gray-100 rounded-full h-2.5 mt-2 overflow-hidden border border-gray-100">
+                    <div class="bg-indigo-600 h-2.5 rounded-full transition-all duration-1000" style="width: {{ weekly_spend|add:'0'|divisibleby:config.weekly_budget_limit }}%"></div> 
+                </div>
+                <p class="text-xs text-indigo-700 mt-3 font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-coins"></i> ${{ budget_remaining|floatformat:2 }} available
+                </p>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 relative group hover:-translate-y-1 transition duration-300">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 class="text-gray-400 text-[10px] uppercase font-bold tracking-widest">Inventory Alert</h3>
+                        <div class="mt-1">
+                            <span class="text-3xl font-black text-gray-900">{{ low_stock_count }}</span>
+                            <span class="text-sm text-gray-400 font-bold">Items</span>
+                        </div>
+                    </div>
+                    <div class="w-12 h-12 rounded-xl bg-rose-600 flex items-center justify-center text-white shadow-lg shadow-rose-100">
+                        <i class="fa-solid fa-box-open text-xl"></i>
+                    </div>
+                </div>
+                {% if low_stock_count > 0 %}
+                    <div class="mt-4 bg-rose-50 border border-rose-100 p-2 rounded-lg flex items-center">
+                        <i class="fa-solid fa-rotate-right fa-spin text-rose-600 mr-2"></i>
+                        <span class="text-xs font-bold text-rose-700">Agent sourcing quotes...</span>
+                    </div>
+                {% else %}
+                    <div class="mt-4 bg-emerald-50 border border-emerald-100 p-2 rounded-lg flex items-center">
+                        <i class="fa-solid fa-check-circle text-emerald-600 mr-2"></i>
+                        <span class="text-xs font-bold text-emerald-700">All stock optimal</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 relative group hover:-translate-y-1 transition duration-300">
+                <div class="flex justify-between items-start mb-2">
+                    <h3 class="text-gray-400 text-[10px] uppercase font-bold tracking-widest">Blocked Vendors</h3>
+                    <div class="w-10 h-10 rounded-lg bg-gray-900 flex items-center justify-center text-white shadow-md">
+                        <i class="fa-solid fa-ban text-lg"></i>
+                    </div>
+                </div>
+                
+                <div class="mt-3 space-y-2 h-28 overflow-y-auto pr-2 custom-scrollbar">
+                    {% for vendor in blacklisted_vendors %}
+                        <div class="flex items-center justify-between p-3 bg-gray-800 rounded-xl shadow-md transform transition hover:scale-[1.02] border border-gray-900 cursor-help group/item" 
+                             onclick="alert('Reason: {{ vendor.blacklist_reason|escapejs }}')">
+                            <div class="flex items-center gap-3 text-white">
+                                <i class="fa-solid fa-circle-exclamation text-red-500 text-xs"></i>
+                                <span class="text-xs font-bold tracking-wide">{{ vendor.name }}</span>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-[10px] text-gray-500 group-hover/item:text-white"></i>
+                        </div>
+                    {% empty %}
+                        <div class="flex flex-col items-center justify-center h-full text-gray-400 text-xs font-medium bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
+                            <i class="fa-regular fa-face-smile mb-1"></i>
+                            No blocks active
+                        </div>
+                    {% endfor %}
                 </div>
             </div>
 
-            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
-                <h3 class="text-gray-500 text-sm uppercase font-semibold">Inventory Alerts</h3>
-                <div class="mt-2">
-                    <span class="text-3xl font-bold text-red-600">{{ low_stock_count }}</span>
-                    <span class="text-gray-500"> Items needs restock</span>
+            <form method="POST" class="bg-white p-6 rounded-2xl shadow-sm border border-indigo-100 ring-2 ring-indigo-50 flex flex-col justify-between">
+                {% csrf_token %}
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="text-indigo-900 text-[10px] uppercase font-bold tracking-widest">Configuration</h3>
+                    <div class="flex items-center">
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" name="agent_active" class="sr-only peer" {% if config.agent_active %}checked{% endif %}>
+                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600 shadow-inner"></div>
+                        </label>
+                    </div>
                 </div>
-                <p class="text-sm text-gray-400 mt-2">Agent will auto-bid for these items.</p>
-            </div>
-
-            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100">
-                <h3 class="text-gray-500 text-sm uppercase font-semibold">Blacklisted Vendors</h3>
-                <div class="mt-2">
-                    <span class="text-3xl font-bold text-gray-900">{{ blacklisted_vendors.count }}</span>
+                
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div>
+                        <label class="block text-[9px] text-gray-400 font-bold uppercase mb-1">Weekly ($)</label>
+                        <input type="number" name="weekly_budget" value="{{ config.weekly_budget_limit }}" class="w-full text-xs border-gray-200 bg-gray-50 rounded-lg focus:ring-indigo-600 focus:border-indigo-600 p-2.5 font-bold text-gray-700 shadow-sm transition">
+                    </div>
+                    <div>
+                        <label class="block text-[9px] text-gray-400 font-bold uppercase mb-1">Tx Max ($)</label>
+                        <input type="number" name="max_limit" value="{{ config.max_transaction_limit }}" class="w-full text-xs border-gray-200 bg-gray-50 rounded-lg focus:ring-indigo-600 focus:border-indigo-600 p-2.5 font-bold text-gray-700 shadow-sm transition">
+                    </div>
                 </div>
-                <p class="text-sm text-gray-400 mt-2">Blocked due to failed disputes.</p>
-            </div>
+                <button type="submit" class="w-full text-xs bg-indigo-700 hover:bg-indigo-800 text-white py-3 rounded-xl transition font-bold shadow-md hover:shadow-lg flex justify-center items-center gap-2">
+                    <i class="fa-solid fa-floppy-disk"></i> Save Changes
+                </button>
+            </form>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
             
-            <div class="bg-white shadow rounded-lg overflow-hidden">
-                <div class="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-                    <h3 class="text-lg font-medium text-gray-900">Office Inventory</h3>
-                    <button class="text-sm text-indigo-600 hover:text-indigo-900">Refresh Data</button>
+            <div class="lg:col-span-2 bg-white shadow-sm rounded-2xl overflow-hidden border border-gray-200 flex flex-col h-full">
+                <div class="px-6 py-5 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900">Office Inventory</h3>
+                        <p class="text-xs text-gray-500 mt-0.5 font-medium">Real-time stock monitoring</p>
+                    </div>
+                    <button class="text-gray-400 hover:text-indigo-700 transition bg-white p-2 rounded-lg border border-gray-200 shadow-sm hover:shadow-md">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                    </button>
                 </div>
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white divide-y divide-gray-200">
-                        {% for item in inventory %}
-                        <tr>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ item.name }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ item.current_quantity }}</td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                {% if item.is_low_stock %}
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Low Stock</span>
-                                {% else %}
-                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">OK</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                <div class="overflow-x-auto flex-grow">
+                    <table class="min-w-full divide-y divide-gray-100">
+                        <thead class="bg-gray-50/50">
+                            <tr>
+                                <th class="px-6 py-4 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest">Item Name</th>
+                                <th class="px-6 py-4 text-left text-[10px] font-bold text-gray-400 uppercase tracking-widest w-1/3">Stock Level</th>
+                                <th class="px-6 py-4 text-right text-[10px] font-bold text-gray-400 uppercase tracking-widest">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-50">
+                            {% for item in inventory %}
+                            <tr class="hover:bg-indigo-50/30 transition duration-150 group">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex items-center">
+                                        <div class="h-10 w-10 flex-shrink-0 bg-slate-800 text-white rounded-xl flex items-center justify-center mr-4 font-bold shadow-sm group-hover:bg-indigo-600 transition duration-300">
+                                            {{ item.name|slice:":2"|upper }}
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-bold text-gray-900">{{ item.name }}</div>
+                                            <div class="text-[10px] text-gray-400 font-medium">Min: {{ item.reorder_threshold }} units</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap align-middle">
+                                    <div class="w-full bg-gray-100 rounded-full h-2.5 mb-2 overflow-hidden border border-gray-100">
+                                        <div class="h-2.5 rounded-full transition-all duration-500 shadow-sm
+                                            {% if item.is_low_stock %}bg-rose-600{% elif item.current_quantity < 20 %}bg-amber-500{% else %}bg-emerald-500{% endif %}" 
+                                            style="width: {% if item.current_quantity > 100 %}100{% else %}{{ item.current_quantity|add:item.current_quantity }}{% endif %}%">
+                                        </div>
+                                    </div>
+                                    <div class="text-xs text-gray-500 font-bold text-right">
+                                        {{ item.current_quantity }} units
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-right">
+                                    {% if item.is_low_stock %}
+                                        <span class="px-3 py-1.5 inline-flex text-xs leading-5 font-bold rounded-lg bg-rose-600 text-white shadow-md shadow-rose-200">
+                                            Restock
+                                        </span>
+                                    {% else %}
+                                        <span class="px-3 py-1.5 inline-flex text-xs leading-5 font-bold rounded-lg bg-emerald-500 text-white shadow-md shadow-emerald-200">
+                                            Healthy
+                                        </span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
-            <div class="bg-white shadow rounded-lg overflow-hidden">
-                <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
-                    <h3 class="text-lg font-medium text-gray-900">Recent Agent Transactions</h3>
+            <div class="bg-white shadow-sm rounded-2xl overflow-hidden border border-gray-200 flex flex-col h-full">
+                <div class="px-6 py-5 border-b border-gray-100 bg-gray-50">
+                    <h3 class="text-lg font-bold text-gray-900">Transaction Feed</h3>
+                    <p class="text-xs text-gray-500 mt-0.5 font-medium">Click items for dispute & invoice</p>
                 </div>
-                <ul class="divide-y divide-gray-200">
+                <ul class="divide-y divide-gray-100 max-h-[600px] overflow-y-auto custom-scrollbar">
                     {% for tx in transactions %}
-                    <li class="p-4 hover:bg-gray-50">
+                    <li onclick="openTxModal({
+                        item: '{{ tx.item.name|escapejs }}',
+                        vendor: '{{ tx.vendor.name|default:'Unknown Vendor'|escapejs }}',
+                        amount: '{{ tx.amount_usdc|floatformat:2 }}',  status: '{{ tx.status }}',
+                        hash: '{{ tx.transaction_hash|default:'-'|escapejs }}',
+                        date: '{{ tx.created_at|date:'M d, Y H:i A' }}',
+                        error: '{{ tx.vendor.blacklist_reason|default:'None'|escapejs }}'
+                    })" 
+                    class="p-4 hover:bg-slate-50 transition cursor-pointer group border-l-[4px] relative
+                           {% if tx.status == 'DISPUTED' %}border-rose-500 bg-rose-50/20{% else %}border-transparent hover:border-indigo-500{% endif %}">
+                        
                         <div class="flex items-center justify-between">
-                            <div class="flex flex-col">
-                                <span class="text-sm font-medium text-indigo-600 truncate">{{ tx.item.name }}</span>
-                                <span class="text-xs text-gray-500">{{ tx.vendor.name|default:"Unknown Vendor" }}</span>
+                            <div class="flex items-center gap-3">
+                                <div class="bg-slate-800 p-2.5 rounded-xl text-white group-hover:bg-indigo-600 transition shadow-sm">
+                                    {% if tx.status == 'DISPUTED' %}
+                                        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                                    {% else %}
+                                        <i class="fa-brands fa-ethereum text-lg"></i>
+                                    {% endif %}
+                                </div>
+                                <div class="flex flex-col">
+                                    <span class="text-sm font-bold text-gray-900">{{ tx.item.name }}</span>
+                                    <div class="flex items-center gap-1 mt-0.5">
+                                        <span class="text-[10px] font-mono text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200">
+                                            {{ tx.transaction_hash|default:'Pending...'|slice:":10" }}
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
                             <div class="flex flex-col items-end">
-                                <span class="text-sm font-bold text-gray-900">${{ tx.amount_usdc }}</span>
-                                <span class="text-xs 
-                                    {% if tx.status == 'COMPLETED' %}text-green-500
-                                    {% elif tx.status == 'DISPUTED' %}text-red-500
-                                    {% else %}text-yellow-500{% endif %}">
+                                <span class="text-sm font-black text-gray-900">-${{ tx.amount_usdc|floatformat:2 }}</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wide mt-1 px-2 py-0.5 rounded shadow-sm
+                                    {% if tx.status == 'COMPLETED' %}bg-emerald-500 text-white
+                                    {% elif tx.status == 'DISPUTED' %}bg-rose-600 text-white
+                                    {% else %}bg-amber-500 text-white{% endif %}">
                                     {{ tx.status }}
                                 </span>
                             </div>
                         </div>
                     </li>
                     {% empty %}
-                    <li class="p-4 text-sm text-gray-500 text-center">No transactions yet.</li>
+                    <li class="p-8 text-center flex flex-col items-center text-gray-400">
+                        <i class="fa-solid fa-ghost text-2xl mb-2 opacity-30"></i>
+                        <span class="text-sm italic font-medium">No recent transactions.</span>
+                    </li>
                     {% endfor %}
                 </ul>
             </div>
         </div>
     </div>
+
+    <div id="txModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm hidden items-center justify-center z-50 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full mx-4 overflow-hidden transform transition-all scale-95" id="txModalContent">
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 h-full">
+                <div class="bg-gray-50 p-6 border-r border-gray-200 flex flex-col">
+                    <div class="flex justify-between items-start mb-6">
+                        <div class="flex items-center gap-2">
+                            <div class="bg-indigo-600 text-white p-1.5 rounded-lg">
+                                <i class="fa-solid fa-file-invoice"></i>
+                            </div>
+                            <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wider">Digital Invoice</h3>
+                        </div>
+                        <span id="invoiceDate" class="text-[10px] text-gray-500 font-mono">-</span>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex-grow">
+                        <div class="border-b border-gray-100 pb-2 mb-2">
+                            <p class="text-[10px] text-gray-400 uppercase font-bold">Vendor</p>
+                            <p id="invoiceVendor" class="text-sm font-bold text-gray-800">-</p>
+                        </div>
+                        
+                        <table class="w-full text-left mb-4">
+                            <thead>
+                                <tr class="text-[9px] text-gray-400 uppercase border-b border-gray-100">
+                                    <th class="pb-1">Item</th>
+                                    <th class="pb-1 text-right">Qty</th>
+                                    <th class="pb-1 text-right">Price</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-xs">
+                                <tr>
+                                    <td id="invoiceItem" class="py-2 font-medium text-gray-700">-</td>
+                                    <td class="py-2 text-right text-gray-500">10</td>
+                                    <td id="invoicePrice" class="py-2 text-right font-bold text-gray-900">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                        <div class="border-t border-gray-100 pt-2 flex justify-between items-center">
+                            <span class="text-xs font-bold text-gray-500">TOTAL PAID</span>
+                            <span id="invoiceTotal" class="text-lg font-black text-indigo-700">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6 flex flex-col">
+                    <div class="flex justify-end mb-4">
+                        <button onclick="closeModal()" class="text-gray-400 hover:text-red-500 transition">
+                            <i class="fa-solid fa-times text-lg"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col items-center mb-6">
+                        <span id="modalStatus" class="px-5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm mb-3 text-white">
+                            -
+                        </span>
+                    </div>
+
+                    <div class="mb-6 bg-slate-900 rounded-xl p-3 shadow-inner ring-1 ring-slate-800">
+                        <label class="text-[10px] text-gray-400 font-bold uppercase flex justify-between mb-1">
+                            <span>Transaction Hash</span>
+                        </label>
+                        <code id="modalHash" class="block text-indigo-200 text-[10px] break-all font-mono leading-tight">
+                            -
+                        </code>
+                    </div>
+
+                    <div id="disputeSection" class="hidden animate-fade-in flex-grow">
+                        <div class="bg-rose-50 border-l-4 border-rose-500 p-4 rounded-r-lg">
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0">
+                                    <i class="fa-solid fa-circle-exclamation text-rose-600"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-bold text-rose-800">Payment Halted</h3>
+                                    <div class="mt-2 text-xs text-rose-700">
+                                        <p class="font-bold mb-1">Reason for Failure:</p>
+                                        <p id="errorReason" class="font-mono bg-rose-100 p-1 rounded">Insufficient Funds</p>
+                                    </div>
+                                    <div class="mt-3">
+                                        <p class="text-[10px] text-rose-600 font-medium">
+                                            The Agent prevented this transaction to protect the wallet balance.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="successSection" class="hidden animate-fade-in flex-grow">
+                        <div class="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-r-lg">
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0">
+                                    <i class="fa-solid fa-check-circle text-emerald-600"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-bold text-emerald-800">Transaction Verified</h3>
+                                    <p class="text-xs text-emerald-700 mt-1">
+                                        Funds transferred successfully on the blockchain. Inventory updated.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openTxModal(data) {
+            const modal = document.getElementById('txModal');
+            const content = document.getElementById('txModalContent');
+            const disputeSec = document.getElementById('disputeSection');
+            const successSec = document.getElementById('successSection');
+            
+            // Populate Invoice
+            document.getElementById('invoiceItem').innerText = data.item;
+            document.getElementById('invoiceVendor').innerText = data.vendor;
+            document.getElementById('invoicePrice').innerText = '$' + data.amount;
+            document.getElementById('invoiceTotal').innerText = '$' + data.amount;
+            document.getElementById('invoiceDate').innerText = data.date;
+
+            // Populate Hash
+            document.getElementById('modalHash').innerText = data.hash;
+
+            // Populate Error Reason
+            const reasonBox = document.getElementById('errorReason');
+            if (data.error && data.error !== 'None') {
+                try {
+                    if(data.error.includes("insufficient")) {
+                        reasonBox.innerText = "Insufficient Funds (Wallet Balance < Price)";
+                    } else {
+                        reasonBox.innerText = data.error.substring(0, 100) + "...";
+                    }
+                } catch(e) {
+                    reasonBox.innerText = data.error;
+                }
+            } else {
+                reasonBox.innerText = "Transaction failed during negotiation.";
+            }
+
+            // Styling
+            const statusEl = document.getElementById('modalStatus');
+            statusEl.innerText = data.status;
+            statusEl.className = 'px-5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider shadow-md mb-3 text-white transition-colors ';
+            
+            if(data.status === 'COMPLETED') {
+                statusEl.classList.add('bg-emerald-500');
+                disputeSec.classList.add('hidden');
+                successSec.classList.remove('hidden');
+            } else if (data.status === 'DISPUTED' || data.status === 'FAILED') {
+                statusEl.classList.add('bg-rose-600');
+                disputeSec.classList.remove('hidden');
+                successSec.classList.add('hidden');
+            } else {
+                statusEl.classList.add('bg-amber-500');
+                disputeSec.classList.add('hidden');
+                successSec.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            setTimeout(() => {
+                content.classList.remove('scale-95');
+                content.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('txModal');
+            const content = document.getElementById('txModalContent');
+            
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 150);
+        }
+
+        document.getElementById('txModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+    </script>
 </body>
 </html>

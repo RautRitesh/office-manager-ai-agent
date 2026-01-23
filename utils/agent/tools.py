@@ -38,7 +38,7 @@ def get_vendor_quotes(item_name):
             simulated_response_data = {
                 "error": "Payment Required",
                 "price_quote": {
-                    "amount": round(12.50 + random.uniform(-2, 5), 2),
+                    "amount": round(2.50 + random.uniform(-1, 1), 2),
                     "currency": "USDC",
                     "valid_for_seconds": 300
                 }
