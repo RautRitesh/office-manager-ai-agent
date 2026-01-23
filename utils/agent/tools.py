@@ -2,8 +2,15 @@ import os
 import requests
 import uuid
 import random
+import base64
+import binascii
 from django.db import models
 from core.models import InventoryItem, Vendor, TransactionLog, FinancialConfig
+
+# New imports for encryption
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives import hashes
 
 # --- INVENTORY TOOLS ---
 
@@ -27,10 +34,6 @@ def get_vendor_quotes(item_name):
     for vendor in vendors:
         try:
             # --- x402 LOGIC SIMULATION ---
-            # In a real app, you would do: response = requests.get(vendor.api_endpoint)
-            # Here, we simulate that the Vendor API returns a 402 "Payment Required" status
-            # containing the price information in the headers or body.
-            
             simulated_status_code = 402 
             simulated_response_data = {
                 "error": "Payment Required",
@@ -42,9 +45,7 @@ def get_vendor_quotes(item_name):
             }
 
             if simulated_status_code == 402:
-                # The Agent "Understanding" the 402 error
                 price = simulated_response_data['price_quote']['amount']
-                
                 quotes.append({
                     "vendor_id": vendor.id,
                     "vendor_name": vendor.name,
@@ -53,28 +54,79 @@ def get_vendor_quotes(item_name):
                     "reputation": vendor.reputation_score
                 })
             # -----------------------------
-            
         except Exception:
             continue
             
     return quotes
 
-# --- CIRCLE PAYMENTS (ARC TESTNET) ---
+# --- CIRCLE SECURITY HELPER ---
+
+def generate_entity_secret_ciphertext(api_key, entity_secret_hex):
+    """
+    1. Fetches the Entity Public Key from Circle.
+    2. Encrypts the Entity Secret locally using RSA-OAEP.
+    """
+    try:
+        # 1. Get Public Key
+        pub_key_url = "https://api.circle.com/v1/w3s/config/entity/publicKey"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        response = requests.get(pub_key_url, headers=headers)
+        if response.status_code != 200:
+            print(f"❌ FAILED to fetch Public Key: {response.text}")
+            return None
+        
+        public_key_pem = response.json()['data']['publicKey']
+        
+        # 2. Prepare Keys
+        public_key = serialization.load_pem_public_key(public_key_pem.encode())
+        secret_bytes = bytes.fromhex(entity_secret_hex)
+
+        # 3. Encrypt
+        ciphertext = public_key.encrypt(
+            secret_bytes,
+            padding.OAEP(
+                mgf=padding.MGF1(algorithm=hashes.SHA256()),
+                algorithm=hashes.SHA256(),
+                label=None
+            )
+        )
+        
+        # 4. Return Base64 String
+        return base64.b64encode(ciphertext).decode('utf-8')
+        
+    except Exception as e:
+        print(f"🔥 ENCRYPTION ERROR: {e}")
+        return None
+
+# --- CIRCLE PAYMENTS (REAL) ---
 
 def execute_circle_payment(amount, to_address):
+    print(f"💳 ATTEMPTING PAYMENT: ${amount} to {to_address}...")
+    
     api_key = os.getenv("CIRCLE_API_KEY")
     wallet_id = os.getenv("CIRCLE_WALLET_ID")
-    entity_secret = os.getenv("CIRCLE_ENTITY_SECRET")
+    entity_secret_hex = os.getenv("CIRCLE_ENTITY_SECRET") # Expecting HEX now
     usdc_token_id = os.getenv("USDC_TOKEN_ID") 
 
     if not api_key:
+        print("⚠️  No API Key found. Returning MOCK SUCCESS.")
         return f"mock-tx-{uuid.uuid4()}", "success"
+    
+    # GENERATE FRESH CIPHERTEXT
+    print("🔐 Generating fresh Entity Ciphertext...")
+    entity_secret_ciphertext = generate_entity_secret_ciphertext(api_key, entity_secret_hex)
+    
+    if not entity_secret_ciphertext:
+        return None, "Encryption Failed (Check .env for valid HEX secret)"
 
     url = "https://api.circle.com/v1/w3s/developer/transactions/transfer"
     
     payload = {
         "idempotencyKey": str(uuid.uuid4()),
-        "entitySecretCiphertext": entity_secret,
+        "entitySecretCiphertext": entity_secret_ciphertext, # Freshly generated
         "amounts": [str(amount)],
         "destinationAddress": to_address,
         "feeLevel": "MEDIUM",
@@ -89,9 +141,14 @@ def execute_circle_payment(amount, to_address):
 
     try:
         response = requests.post(url, json=payload, headers=headers)
-        if response.status_code == 200:
-            return response.json()['data']['id'], "success"
+        if response.status_code in [200,201]:
+            tx_id = response.json()['data']['id']
+            print(f"✅ PAYMENT SUCCESS: {tx_id}")
+            return tx_id, "success"
         else:
-            return None, f"Circle API Error: {response.text}"
+            error_msg = response.text
+            print(f"❌ PAYMENT FAILED: {error_msg}")
+            return None, f"Circle API Error: {error_msg}"
     except Exception as e:
+        print(f"🔥 CRITICAL ERROR: {str(e)}")
         return None, str(e)
