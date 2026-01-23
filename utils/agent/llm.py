@@ -7,7 +7,6 @@ from dotenv import load_dotenv
 load_dotenv()
 api_key=os.getenv("GROQ_API_KEY")
 
-# Initialize Groq
 llm = ChatGroq(
     temperature=0, 
     model_name="openai/gpt-oss-20b",

@@ -1,0 +1,9 @@
+django
+gunicorn
+whitenoise
+langgraph
+langchain
+langchain-groq
+python-dotenv
+requests
+cryptography

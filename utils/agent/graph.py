@@ -1,14 +1,10 @@
 from langgraph.graph import StateGraph, END
-
-# RELATIVE IMPORTS
 from .state import AgentState
-# Added fetch_vendor_invoice to imports
 from .tools import check_inventory_needs, get_vendor_quotes, execute_circle_payment, fetch_vendor_invoice
 from .llm import analyze_quotes_with_llm, draft_dispute_email
 
 from core.models import InventoryItem, Vendor, TransactionLog, FinancialConfig
 
-# --- NODE 1: SCANNER ---
 def inventory_scan(state: AgentState):
     """Scans inventory and creates a to-do list."""
     orders = check_inventory_needs()

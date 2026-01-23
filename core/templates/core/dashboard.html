@@ -53,8 +53,10 @@
                     <div>
                         <h3 class="text-gray-400 text-[10px] uppercase font-bold tracking-widest">Weekly Budget</h3>
                         <div class="mt-1 flex items-baseline">
-                            <span class="text-3xl font-black text-gray-900">${{ weekly_spend|floatformat:2 }}</span>
-                            <span class="ml-1 text-sm text-gray-400 font-bold">/ ${{ config.weekly_budget_limit|floatformat:0 }}</span>
+                            <span class="text-3xl font-black text-gray-900">{{ weekly_spend|floatformat:2 }}</span>
+                            <span class="text-sm font-bold text-gray-500 ml-1">USDC</span>
+                            
+                            <span class="ml-2 text-sm text-gray-400 font-bold">/ {{ config.weekly_budget_limit|floatformat:0 }} USDC</span>
                         </div>
                     </div>
                     <div class="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-100">
@@ -65,7 +67,7 @@
                     <div class="bg-indigo-600 h-2.5 rounded-full transition-all duration-1000" style="width: {{ weekly_spend|add:'0'|divisibleby:config.weekly_budget_limit }}%"></div> 
                 </div>
                 <p class="text-xs text-indigo-700 mt-3 font-bold flex items-center gap-1">
-                    <i class="fa-solid fa-coins"></i> ${{ budget_remaining|floatformat:2 }} available
+                    <i class="fa-solid fa-coins"></i> {{ budget_remaining|floatformat:2 }} USDC available
                 </p>
             </div>
 
@@ -136,11 +138,11 @@
                 
                 <div class="grid grid-cols-2 gap-3 mb-4">
                     <div>
-                        <label class="block text-[9px] text-gray-400 font-bold uppercase mb-1">Weekly ($)</label>
+                        <label class="block text-[9px] text-gray-400 font-bold uppercase mb-1">Weekly (USDC)</label>
                         <input type="number" name="weekly_budget" value="{{ config.weekly_budget_limit }}" class="w-full text-xs border-gray-200 bg-gray-50 rounded-lg focus:ring-indigo-600 focus:border-indigo-600 p-2.5 font-bold text-gray-700 shadow-sm transition">
                     </div>
                     <div>
-                        <label class="block text-[9px] text-gray-400 font-bold uppercase mb-1">Tx Max ($)</label>
+                        <label class="block text-[9px] text-gray-400 font-bold uppercase mb-1">Tx Max (USDC)</label>
                         <input type="number" name="max_limit" value="{{ config.max_transaction_limit }}" class="w-full text-xs border-gray-200 bg-gray-50 rounded-lg focus:ring-indigo-600 focus:border-indigo-600 p-2.5 font-bold text-gray-700 shadow-sm transition">
                     </div>
                 </div>
@@ -264,7 +266,8 @@
                                 </div>
                             </div>
                             <div class="flex flex-col items-end">
-                                <span class="text-sm font-black text-gray-900">-${{ tx.amount_usdc|floatformat:2 }}</span>
+                                <span class="text-sm font-black text-gray-900">-{{ tx.amount_usdc|floatformat:2 }} <span class="text-[10px] text-gray-500">USDC</span></span>
+                                
                                 <span class="text-[10px] font-bold uppercase tracking-wide mt-1 px-2 py-0.5 rounded shadow-sm
                                     {% if tx.status == 'COMPLETED' %}bg-emerald-500 text-white
                                     {% elif tx.status == 'DISPUTED' %}bg-rose-600 text-white
@@ -405,8 +408,11 @@
             // Populate Invoice
             document.getElementById('invoiceItem').innerText = data.item;
             document.getElementById('invoiceVendor').innerText = data.vendor;
-            document.getElementById('invoicePrice').innerText = '$' + data.amount;
-            document.getElementById('invoiceTotal').innerText = '$' + data.amount;
+            
+            // UPDATED: Use USDC suffix instead of $ prefix
+            document.getElementById('invoicePrice').innerText = data.amount + ' USDC';
+            document.getElementById('invoiceTotal').innerText = data.amount + ' USDC';
+            
             document.getElementById('invoiceDate').innerText = data.date;
 
             // Populate Hash
