@@ -23,21 +23,40 @@ def check_inventory_needs():
 def get_vendor_quotes(item_name):
     vendors = Vendor.objects.filter(is_blacklisted=False)
     quotes = []
+    
     for vendor in vendors:
         try:
-            # Mocking Price API
-            base_price = 12.50
-            price = round(base_price + random.uniform(-3, 5), 2)
+            # --- x402 LOGIC SIMULATION ---
+            # In a real app, you would do: response = requests.get(vendor.api_endpoint)
+            # Here, we simulate that the Vendor API returns a 402 "Payment Required" status
+            # containing the price information in the headers or body.
             
-            quotes.append({
-                "vendor_id": vendor.id,
-                "vendor_name": vendor.name,
-                "price": price,
-                "wallet_address": vendor.wallet_address,
-                "reputation": vendor.reputation_score
-            })
+            simulated_status_code = 402 
+            simulated_response_data = {
+                "error": "Payment Required",
+                "price_quote": {
+                    "amount": round(12.50 + random.uniform(-2, 5), 2),
+                    "currency": "USDC",
+                    "valid_for_seconds": 300
+                }
+            }
+
+            if simulated_status_code == 402:
+                # The Agent "Understanding" the 402 error
+                price = simulated_response_data['price_quote']['amount']
+                
+                quotes.append({
+                    "vendor_id": vendor.id,
+                    "vendor_name": vendor.name,
+                    "price": price,
+                    "wallet_address": vendor.wallet_address,
+                    "reputation": vendor.reputation_score
+                })
+            # -----------------------------
+            
         except Exception:
             continue
+            
     return quotes
 
 # --- CIRCLE PAYMENTS (ARC TESTNET) ---
