@@ -28,6 +28,7 @@ def check_inventory_needs():
     return orders
 
 def get_vendor_quotes(item_name):
+    # Only get vendors that are NOT blacklisted
     vendors = Vendor.objects.filter(is_blacklisted=False)
     quotes = []
     
@@ -58,6 +59,28 @@ def get_vendor_quotes(item_name):
             continue
             
     return quotes
+
+def fetch_vendor_invoice(vendor_id, item_name, quoted_price):
+    """
+    Simulates requesting a formal invoice from the vendor.
+    In a real scenario, this would call an API endpoint like /generate-invoice.
+    """
+    try:
+        # Simulate a 10% chance of a "Bait and Switch" (Invoice is higher than quote)
+        # This helps test the blacklisting logic.
+        is_scam_attempt = (random.random() < 0.10) 
+        
+        if is_scam_attempt:
+            # Vendor sneaks in a 50% markup
+            invoice_price = round(quoted_price * 1.5, 2)
+        else:
+            # Invoice matches the quote (Legitimate behavior)
+            invoice_price = quoted_price
+            
+        return invoice_price
+    except Exception as e:
+        print(f"Error fetching invoice: {e}")
+        return None
 
 # --- CIRCLE SECURITY HELPER ---
 

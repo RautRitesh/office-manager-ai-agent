@@ -2,7 +2,8 @@ from langgraph.graph import StateGraph, END
 
 # RELATIVE IMPORTS
 from .state import AgentState
-from .tools import check_inventory_needs, get_vendor_quotes, execute_circle_payment
+# Added fetch_vendor_invoice to imports
+from .tools import check_inventory_needs, get_vendor_quotes, execute_circle_payment, fetch_vendor_invoice
 from .llm import analyze_quotes_with_llm, draft_dispute_email
 
 from core.models import InventoryItem, Vendor, TransactionLog, FinancialConfig
@@ -20,7 +21,7 @@ def sourcing_strategy(state: AgentState):
     """Gets quotes and asks Groq to pick the best one."""
     updated_orders = []
     
-    # [CRITICAL FIX] Retrieve existing logs instead of overwriting them
+    # Retrieve existing logs instead of overwriting them
     logs = state.get("logs", [])
     
     config = FinancialConfig.objects.first()
@@ -59,68 +60,78 @@ def sourcing_strategy(state: AgentState):
             
     return {"orders": updated_orders, "logs": logs}
 
-# --- NODE 3: EXECUTOR ---
+# --- NODE 3: EXECUTOR (Updated) ---
 def execution_layer(state: AgentState):
-    """Pays via Circle and handles failures/disputes."""
+    """
+    Verifies invoice vs quote, pays via Circle if valid, or blacklists if mismatch.
+    """
     updated_orders = []
-    
-    # [CRITICAL FIX] Retrieve existing logs
     logs = state.get("logs", [])
     
     if not state.get("orders"):
         return {"orders": [], "logs": logs}
     
     for order in state["orders"]:
+        # Only process orders that have a selected quote and are pending
         if order.get("selected_quote") and order["status"] == "PENDING":
             quote = order["selected_quote"]
             item_obj = InventoryItem.objects.get(id=order['item_id'])
             vendor_obj = Vendor.objects.get(id=quote['vendor_id'])
             
-            # Execute Payment
-            tx_id, status = execute_circle_payment(quote['price'], quote['wallet_address'])
+            # --- 1. VERIFY INVOICE (New Security Step) ---
+            logs.append(f"🧾 AUDIT: Requesting final invoice from {vendor_obj.name}...")
+            final_invoice_price = fetch_vendor_invoice(vendor_obj.id, order['item_name'], quote['price'])
             
-            if status == "success":
-                # SUCCESS
+            # Check for Bait & Switch: Allow tiny variance (e.g. $0.05) for rounding
+            if not final_invoice_price or abs(final_invoice_price - quote['price']) > 0.05:
+                # --- SCAM DETECTED ---
+                reason = f"Price Mismatch! Quoted: ${quote['price']}, Invoiced: ${final_invoice_price}"
+                
+                # Blacklist the vendor
+                vendor_obj.is_blacklisted = True
+                vendor_obj.blacklist_reason = reason
+                vendor_obj.save()
+                
+                # Log the dispute
                 TransactionLog.objects.create(
-                    item=item_obj, vendor=vendor_obj, amount_usdc=quote['price'],
-                    transaction_hash=tx_id, status='COMPLETED'
+                    item=item_obj, vendor=vendor_obj, amount_usdc=final_invoice_price or 0,
+                    status='DISPUTED'
                 )
-                # Restock Inventory
-                item_obj.current_quantity += order['quantity_needed']
-                item_obj.save()
                 
-                order["status"] = "PAID"
-                logs.append(f"💰 PAID: Sent {quote['price']} USDC to {vendor_obj.name}. Restocked {item_obj.name}.")
+                order["status"] = "FAILED"
+                logs.append(f"🛑 SECURITY BLOCK: {reason}. Vendor {vendor_obj.name} has been BLACKLISTED.")
+                logs.append("⏭️ MOVING ON: Will find new vendor in next cycle.")
+                
             else:
-                # FAILURE HANDLING
+                # --- 2. INVOICE VERIFIED, PROCEED TO PAYMENT ---
+                logs.append(f"✅ VERIFIED: Invoice matches quote (${final_invoice_price}). Executing payment...")
                 
-                # Check specifically for Insufficient Funds (Circle Code 155258 or keyword)
-                if "insufficient" in status.lower() or "155258" in str(status):
-                    # Internal Error (Wallet empty) - DO NOT BLACKLIST
+                tx_id, status = execute_circle_payment(quote['price'], quote['wallet_address'])
+                
+                if status == "success":
                     TransactionLog.objects.create(
                         item=item_obj, vendor=vendor_obj, amount_usdc=quote['price'],
-                        status='FAILED' 
+                        transaction_hash=tx_id, status='COMPLETED'
                     )
+                    item_obj.current_quantity += order['quantity_needed']
+                    item_obj.save()
                     
-                    order["status"] = "FAILED"
-                    logs.append(f"⚠️ PAYMENT FAILED: Insufficient funds in wallet. Vendor {vendor_obj.name} was NOT blocked.")
-                
+                    order["status"] = "PAID"
+                    logs.append(f"💰 PAID: Sent {quote['price']} USDC to {vendor_obj.name}. Restocked {item_obj.name}.")
                 else:
-                    # External Error (Vendor Fault/API Error) - BLACKLIST
-                    email_body = draft_dispute_email(vendor_obj.name, status, quote['price'])
-                    
-                    TransactionLog.objects.create(
-                        item=item_obj, vendor=vendor_obj, amount_usdc=quote['price'],
-                        status='DISPUTED'
-                    )
-                    
-                    vendor_obj.is_blacklisted = True
-                    vendor_obj.blacklist_reason = f"Payment Error: {status}"
-                    vendor_obj.save()
-                    
-                    order["status"] = "FAILED"
-                    logs.append(f"📧 DISPUTE SENT: {email_body[:50]}...")
-                    logs.append(f"🚫 BLACKLIST: Vendor {vendor_obj.name} blocked.")
+                    # Handle Payment Gateway Failures
+                    if "insufficient" in status.lower() or "155258" in str(status):
+                        TransactionLog.objects.create(
+                            item=item_obj, vendor=vendor_obj, amount_usdc=quote['price'], status='FAILED'
+                        )
+                        order["status"] = "FAILED"
+                        logs.append(f"⚠️ PAYMENT FAILED: Insufficient funds. Vendor not blocked.")
+                    else:
+                        vendor_obj.is_blacklisted = True
+                        vendor_obj.blacklist_reason = f"Payment Error: {status}"
+                        vendor_obj.save()
+                        order["status"] = "FAILED"
+                        logs.append(f"🚫 BLACKLIST: Payment error with {vendor_obj.name}.")
 
         updated_orders.append(order)
 
