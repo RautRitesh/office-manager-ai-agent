@@ -6,4 +6,6 @@ langchain
 langchain-groq
 python-dotenv
 requests
-cryptography
+cryptography 
+dj-database-url
+psycopg2-binary
